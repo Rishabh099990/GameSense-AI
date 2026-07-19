@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <script>(function(){try{if(localStorage.getItem('gs-theme')==='light')document.documentElement.setAttribute('data-theme','light');}catch(e){}})();</script>
+  <script src="js/storage.js"></script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <title>Match Analysis · GameSense AI</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="css/responsive.css" />
+  <link rel="stylesheet" href="css/enhancements.css" />
+</head>
+<body>
+  <div class="app-frame">
+    <div class="page no-nav">
+      <div id="top-bar"></div>
+      <div class="px">
+        <div style="display:flex; flex-direction:column; align-items:center; padding:16px 0;">
+          <div id="matchRing"></div>
+          <p id="verdictText" class="muted font-ui" style="max-width:260px; text-align:center; font-size:13px; margin-top:16px;"></p>
+        </div>
+
+        <div class="stat-grid-3" style="grid-template-columns:repeat(3,1fr); margin-top:8px;">
+          <div class="stat-card"><div class="value" id="statPlacement"></div><div class="label">Placement</div></div>
+          <div class="stat-card"><div class="value" id="statKills"></div><div class="label">Kills</div></div>
+          <div class="stat-card"><div class="value" id="statDamage"></div><div class="label">Damage</div></div>
+        </div>
+        <div class="stat-grid-3" style="grid-template-columns:repeat(3,1fr); margin-top:10px;">
+          <div class="stat-card"><div class="value" id="statSurvival"></div><div class="label">Survival</div></div>
+          <div class="stat-card"><div class="value" id="statAccuracy"></div><div class="label">Accuracy</div></div>
+          <div class="stat-card"><div class="value" id="statHeadshot"></div><div class="label">Headshot %</div></div>
+        </div>
+
+        <div id="tagRow" style="margin-top:20px; display:flex; flex-wrap:wrap; gap:8px;"></div>
+
+        <!-- Favorites & Notes Tools -->
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-top:20px; gap:10px;">
+          <button class="btn btn-secondary btn-md" id="favMatchBtn" onclick="toggleFavorite()" style="flex:1; border-color:var(--border); display:flex; align-items:center; justify-content:center; gap:6px; font-size:11.5px; height:36px; padding:0; background:transparent;">
+            <span class="icon-mount" data-icon="star" data-size="14"></span> <span id="favText">Add to Favorites</span>
+          </button>
+        </div>
+        
+        <div class="card" style="margin-top:12px; padding:16px;">
+          <div class="eyebrow" style="margin-bottom:6px; font-size:9.5px;">Match Notes</div>
+          <textarea id="matchNotesArea" placeholder="Add custom tactical notes about this match..." oninput="saveMatchNote(this.value)" style="width:100%; background:var(--card2); border:1px solid var(--border); border-radius:8px; padding:10px; color:white; font-family:inherit; font-size:12px; height:60px; outline:none; resize:none;"></textarea>
+        </div>
+
+        <!-- Match Comparison Card -->
+        <h2 class="section-title" id="compTitle" style="margin-top:24px;">📊 Match Comparison</h2>
+        <div class="card" id="comparisonCardMount" style="padding:16px; margin-bottom:12px;"></div>
+
+        <h2 class="section-title">⚠️ Mistake Timeline</h2>
+        <div id="timeline" class="timeline"></div>
+
+        <button class="btn btn-primary btn-lg" style="margin-top:32px; margin-bottom:24px;" onclick="goTo('coach.html')">
+          <span class="icon-mount" data-icon="message" data-size="16"></span> Ask AI Coach why →
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/user.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/notification.js"></script>
+  <script src="js/profile.js"></script>
+  <script src="js/challenge.js"></script>
+  <script src="js/practice.js"></script>
+  <script src="js/analytics.js"></script>
+  <script src="js/data.js"></script>
+  <script src="js/app.js"></script>
+  <script src="js/navigation.js"></script>
+  <script src="js/enhance.js"></script>
+  <script>
+    const matchId = getQueryParam('id') || 'm1';
+    const match = getMatchById(matchId);
+
+    renderTopBar(`${match.map} · ${match.mode}`);
+    renderScoreRing(document.getElementById('matchRing'), match.score, 116, 9);
+
+    function verdict(score) {
+      if (score >= 75) return 'Strong match — decisions mostly worked in your favor.';
+      if (score >= 50) return 'Mixed match — a couple of clear moments cost you the edge.';
+      return "Rough match — one early decision shaped most of what followed.";
+    }
+    document.getElementById('verdictText').textContent = verdict(match.score);
+
+    document.getElementById('statPlacement').textContent = '#' + match.placement;
+    document.getElementById('statKills').textContent = match.kills;
+    document.getElementById('statDamage').textContent = match.damage;
+    document.getElementById('statSurvival').textContent = match.survivalTime;
+    document.getElementById('statAccuracy').textContent = match.accuracy + '%';
+    document.getElementById('statHeadshot').textContent = match.headshotPct + '%';
+
+    const strengths = MATCH_STRENGTHS[match.id] || [];
+    const weaknesses = MATCH_WEAKNESSES[match.id] || [];
+    document.getElementById('tagRow').innerHTML =
+      strengths.map((s) => `<span class="badge badge-success">+ ${s}</span>`).join('') +
+      weaknesses.map((w) => `<span class="badge badge-danger">− ${w}</span>`).join('');
+
+    const timeline = MISTAKE_TIMELINE[match.id] || [];
+    const timelineEl = document.getElementById('timeline');
+    if (timeline.length === 0) {
+      timelineEl.innerHTML = `<div class="empty-state" style="padding:24px 12px;">
+          <div class="empty-state-icon">${icon('checkCircle', 22)}</div>
+          <div class="empty-state-title">Clean match</div>
+          <div class="empty-state-desc">No notable mistakes flagged this time.</div>
+        </div>`;
+    } else {
+      timelineEl.innerHTML = timeline.map(
+        (t, i) => `<div class="timeline-item" style="animation-delay:${i * 0.1}s;">
+          <div class="timeline-time">${t.time}</div>
+          <div class="timeline-text">${t.text}</div>
+        </div>`
+      ).join('');
+    }
+
+    // --- Dynamic Match Comparison & Notes Logic ---
+    function renderComparison(curr) {
+      const history = MATCH_HISTORY || [];
+      const idx = history.findIndex(m => m.id === curr.id);
+      
+      const mount = document.getElementById('comparisonCardMount');
+      const title = document.getElementById('compTitle');
+      
+      if (idx === -1 || idx === history.length - 1) {
+        mount.style.display = 'none';
+        title.style.display = 'none';
+        return;
+      }
+      
+      const prev = history[idx + 1]; 
+      
+      const compareRow = (label, currVal, prevVal, isBetterBetter = true) => {
+        // Parse numerical values to calculate clean differences
+        const cVal = parseFloat(currVal);
+        const pVal = parseFloat(prevVal);
+        const diff = cVal - pVal;
+        
+        let color = 'var(--muted)';
+        let symbol = '•';
+        if (diff > 0) {
+          color = isBetterBetter ? 'var(--success)' : 'var(--danger)';
+          symbol = '▲';
+        } else if (diff < 0) {
+          color = isBetterBetter ? 'var(--danger)' : 'var(--success)';
+          symbol = '▼';
+        }
+        
+        const sign = diff > 0 ? '+' : '';
+        const diffText = (!isNaN(diff) && diff !== 0) 
+          ? `<span style="color:${color}; font-weight:bold; font-size:10.5px; margin-left:6px;">${symbol} ${sign}${diff.toFixed(0)}</span>` 
+          : '';
+        
+        return `
+          <div style="display:flex; justify-content:space-between; align-items:center; font-size:12px; padding:8px 0; border-bottom:1px solid var(--border);">
+            <span class="muted">${label}</span>
+            <div style="display:flex; align-items:center; gap:6px;">
+              <span style="font-weight:600;">${currVal}</span>
+              <span class="muted" style="font-size:10.5px;">vs ${prevVal}</span>
+              ${diffText}
+            </div>
+          </div>
+        `;
+      };
+
+      const parseMins = (timeStr) => {
+        const parts = timeStr.split(':');
+        return parseFloat(parts[0]) + (parseFloat(parts[1] || 0) / 60);
+      };
+      
+      const currTime = Math.round(parseMins(curr.survivalTime));
+      const prevTime = Math.round(parseMins(prev.survivalTime));
+
+      mount.innerHTML = `
+        <div style="display:flex; flex-direction:column;">
+          ${compareRow("Placement", curr.placement, prev.placement, false)}
+          ${compareRow("Kills", curr.kills, prev.kills)}
+          ${compareRow("Damage", curr.damage, prev.damage)}
+          ${compareRow("Accuracy", curr.accuracy + '%', prev.accuracy + '%')}
+          ${compareRow("Headshots", curr.headshotPct + '%', prev.headshotPct + '%')}
+          ${compareRow("Survival Time (min)", currTime, prevTime)}
+        </div>
+      `;
+    }
+
+    function updateFavoriteButtonUI() {
+      const isFav = FAVORITES.includes(matchId);
+      const btn = document.getElementById('favMatchBtn');
+      const text = document.getElementById('favText');
+      
+      if (isFav) {
+        btn.style.borderColor = 'var(--accent)';
+        btn.style.color = 'var(--accent)';
+        text.textContent = 'Favorited Match';
+      } else {
+        btn.style.borderColor = 'var(--border)';
+        btn.style.color = 'white';
+        text.textContent = 'Add to Favorites';
+      }
+    }
+
+    function toggleFavorite() {
+      const db = GSStorage.getAll();
+      const favs = db.favorites || [];
+      const idx = favs.indexOf(matchId);
+      if (idx > -1) {
+        favs.splice(idx, 1);
+        toast("Removed from favorites", "info");
+      } else {
+        favs.push(matchId);
+        toast("Match favorited!", "success");
+      }
+      db.favorites = favs;
+      GSStorage.saveAll(db);
+      updateFavoriteButtonUI();
+    }
+
+    function saveMatchNote(note) {
+      const db = GSStorage.getAll();
+      if (!db.matchNotes) db.matchNotes = {};
+      db.matchNotes[matchId] = note;
+      GSStorage.saveAll(db);
+    }
+
+    document.getElementById('matchNotesArea').value = MATCH_NOTES[matchId] || "";
+    renderComparison(match);
+    updateFavoriteButtonUI();
+
+    document.querySelectorAll('.icon-mount').forEach((el) => {
+      el.innerHTML = icon(el.dataset.icon, Number(el.dataset.size) || 18);
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <script>(function(){try{if(localStorage.getItem('gs-theme')==='light')document.documentElement.setAttribute('data-theme','light');}catch(e){}})();</script>
+  <script src="js/storage.js"></script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <title>Progress · GameSense AI</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="css/responsive.css" />
+  <link rel="stylesheet" href="css/enhancements.css" />
+</head>
+<body>
+  <div class="app-frame">
+    <div class="page">
+      <div class="px pt">
+        <!-- Progress Hero Card -->
+        <div class="hero-card tilt-card" style="margin-top: 8px; margin-bottom: 20px;">
+          <h1 class="font-display" style="font-size:22px; font-weight:800; color:#fff;">📈 Progress</h1>
+          <p class="muted" style="font-size:12px; margin-top:2px; margin-bottom:16px;">Your climb, made visible.</p>
+          <div style="display:flex; align-items:center; justify-content:space-between;">
+            <div>
+              <div class="eyebrow" style="margin:0;">Rank Progress</div>
+              <div class="font-display" style="font-size:18px; margin-top:2px;" id="tierVal"></div>
+            </div>
+            <div style="text-align:right;">
+              <div class="font-display" style="font-size:14px; color:var(--accent-gold);"><span id="rpVal">0</span> RP</div>
+              <div class="muted" style="font-size:10px;">to <span id="rpNext"></span> RP</div>
+            </div>
+          </div>
+          <div class="progress-track" style="margin-top:10px;"><div class="progress-fill" id="rankProgress" style="background:var(--accent-gold);"></div></div>
+        </div>
+
+        <h2 class="section-title">📊 Performance Trends</h2>
+        <div class="card" style="margin-bottom:12px;">
+          <div class="eyebrow" style="margin-bottom:8px;">Kills per Match (K/D Trend)</div>
+          <div id="kdChartMount"></div>
+        </div>
+        
+        <div class="card" style="margin-bottom:12px;">
+          <div class="eyebrow" style="margin-bottom:8px;">Aim Accuracy &amp; Win Rate</div>
+          <div style="display:flex; gap:8px; margin-bottom:12px;">
+            <button class="chip active" id="btnAccChart" onclick="toggleAccWinChart('accuracy')" style="font-size:10px; padding:4px 10px;">Accuracy</button>
+            <button class="chip" id="btnWinChart" onclick="toggleAccWinChart('win')" style="font-size:10px; padding:4px 10px;">Win Rate</button>
+          </div>
+          <div id="accWinChartMount"></div>
+        </div>
+
+        <div class="card" style="margin-bottom:12px;">
+          <div class="eyebrow" style="margin-bottom:4px;">Daily Practice Activity Heatmap</div>
+          <p class="muted" style="font-size:10px; margin-bottom:12px;">Consistency of drills completed and matches analyzed over the last 35 days.</p>
+          <div id="heatmapMount"></div>
+        </div>
+
+        <!-- Practice & Match Calendar -->
+        <h2 class="section-title">📅 Practice &amp; Match Calendar</h2>
+        <div class="card" style="padding:16px; margin-bottom:12px;">
+          <p class="muted" style="font-size:10px; margin-bottom:12px;">Review completed drills (🟢), challenges met (🟡), and match uploads (🔵) for July 2026.</p>
+          <div id="calendarGridMount" style="display:grid; grid-template-columns:repeat(7,1fr); gap:6px; font-family:var(--font-ui); text-align:center;"></div>
+        </div>
+
+        <!-- Skill Grades section -->
+        <h2 class="section-title">🥇 Skill Evaluation Grades</h2>
+        <div class="card tilt-card" style="padding:16px; margin-bottom:12px;">
+          <div id="skillGradesMount" style="display:flex; flex-direction:column; gap:8px;"></div>
+        </div>
+
+        <h2 class="section-title">📈 Skill Growth</h2>
+        <div id="skillGrowthList" style="display:flex; flex-direction:column; gap:8px;"></div>
+
+        <h2 class="section-title">👑 Season Statistics</h2>
+        <div class="stat-grid-3" id="seasonStats" style="grid-template-columns:repeat(3,1fr);"></div>
+
+        <h2 class="section-title">🏆 Achievements</h2>
+        <div class="stat-grid-3" id="achievements" style="grid-template-columns:repeat(3,1fr);"></div>
+      </div>
+    </div>
+    <div id="bottom-nav"></div>
+  </div>
+
+  <script src="js/user.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/notification.js"></script>
+  <script src="js/profile.js"></script>
+  <script src="js/challenge.js"></script>
+  <script src="js/practice.js"></script>
+  <script src="js/analytics.js"></script>
+  <script src="js/data.js"></script>
+  <script src="js/app.js"></script>
+  <script src="js/navigation.js"></script>
+  <script src="js/enhance.js"></script>
+  <script>
+    renderBottomNav('progress');
+
+    document.getElementById('tierVal').textContent = PLAYER.tier;
+    document.getElementById('rpNext').textContent = PLAYER.rpToNext;
+    countUp(document.getElementById('rpVal'), PLAYER.rp, 1200);
+    setProgress(document.getElementById('rankProgress'), PLAYER.rp, PLAYER.rpToNext);
+
+    document.getElementById('skillGrowthList').innerHTML = SKILL_GROWTH.map((s) => {
+      const delta = s.after - s.before;
+      const sign = delta >= 0 ? '+' : '';
+      const tone = delta >= 0 ? 'badge-success' : 'badge-danger';
+      return `
+        <div class="card" style="display:flex; align-items:center; justify-content:space-between; padding:12px 16px;">
+          <span class="font-ui" style="font-size:13px; font-weight:500;">${s.skill}</span>
+          <div style="display:flex; align-items:center; gap:8px;">
+            <span class="muted" style="font-size:12px;">${s.before}</span>
+            <span class="muted">→</span>
+            <span class="font-display" style="font-size:14px;">${s.after}</span>
+            <span class="badge ${tone}">${sign}${delta}</span>
+          </div>
+        </div>`;
+    }).join('');
+
+    const defaultSeasonStats = [
+      { label: "Matches", value: 214 },
+      { label: "Wins", value: 39 },
+      { label: "Kills", value: 512 },
+      { label: "KDA", value: "3.6" },
+      { label: "Avg. Damage", value: 486 },
+      { label: "Hours Played", value: 96 }
+    ];
+
+    const defaultAchievements = [
+      { id: "a1", title: "First Chicken Dinner", icon: "🏆", date: "Mar 12", unlocked: true },
+      { id: "a2", title: "7-Day Streak", icon: "🔥", date: "Apr 2", unlocked: true },
+      { id: "a3", title: "Diamond Tier", icon: "💎", date: "Jun 18", unlocked: true },
+      { id: "a4", title: "500 Kills", icon: "🎯", date: "Jul 1", unlocked: true },
+      { id: "a5", title: "Crown Tier", icon: "👑", date: "Locked", unlocked: false },
+      { id: "a6", title: "30-Day Streak", icon: "⚡", date: "Locked", unlocked: false }
+    ];
+
+    const seasonStatsData = Array.isArray(window.SEASON_STATS) && window.SEASON_STATS.length ? window.SEASON_STATS : defaultSeasonStats;
+    const achievementsData = Array.isArray(window.ACHIEVEMENTS) && window.ACHIEVEMENTS.length ? window.ACHIEVEMENTS : defaultAchievements;
+
+    if (!window.SEASON_STATS || !window.SEASON_STATS.length) {
+      console.warn('Using fallback season statistics data.');
+    }
+    if (!window.ACHIEVEMENTS || !window.ACHIEVEMENTS.length) {
+      console.warn('Using fallback achievements data.');
+    }
+
+    document.getElementById('seasonStats').innerHTML = seasonStatsData.map(
+      (s) => `<div class="stat-card"><div class="value" data-countto="${typeof s.value === 'number' ? s.value : ''}">${typeof s.value === 'number' ? 0 : s.value}</div><div class="label">${s.label}</div></div>`
+    ).join('');
+    document.querySelectorAll('[data-countto]').forEach((el) => {
+      const target = el.dataset.countto;
+      if (target !== '') countUp(el, Number(target), 1000);
+    });
+
+    document.getElementById('achievements').innerHTML = achievementsData.map(
+      (a) => `
+      <div class="stat-card" style="padding:16px 8px; ${a.unlocked ? '' : 'opacity:0.4;'}">
+        <div style="font-size:22px;">${a.icon}</div>
+        <div class="font-ui" style="font-size:10px; font-weight:500; margin-top:6px; line-height:1.2;">${a.title}</div>
+        <div class="muted" style="font-size:9px; margin-top:2px;">${a.date}</div>
+      </div>`
+    ).join('');
+
+    // --- Performance Charts Rendering ---
+    GSAnalytics.renderKDChart(document.getElementById('kdChartMount'));
+    GSAnalytics.renderHeatmap(document.getElementById('heatmapMount'));
+    
+    // Default show accuracy chart
+    toggleAccWinChart('accuracy');
+
+    function toggleAccWinChart(type) {
+      const btnAcc = document.getElementById('btnAccChart');
+      const btnWin = document.getElementById('btnWinChart');
+      const mount = document.getElementById('accWinChartMount');
+      
+      if (type === 'accuracy') {
+        btnAcc.classList.add('active');
+        btnWin.classList.remove('active');
+        GSAnalytics.renderAccuracyChart(mount);
+      } else {
+        btnWin.classList.add('active');
+        btnAcc.classList.remove('active');
+        GSAnalytics.renderWinRateChart(mount);
+      }
+    }
+
+    // --- Dynamic Grades & Calendar renders ---
+    function getSkillGrade(score) {
+      if (score >= 90) return { grade: "A+", desc: "Master level: near-perfect tactical execution." };
+      if (score >= 80) return { grade: "A", desc: "Expert level: strong, consistent mechanics." };
+      if (score >= 70) return { grade: "B+", desc: "Highly skilled: minor inconsistencies present." };
+      if (score >= 60) return { grade: "B", desc: "Competent: solid foundation with areas to tune." };
+      if (score >= 50) return { grade: "C+", desc: "Developing: basic mechanics require review." };
+      return { grade: "C", desc: "Underperforming: immediate practice drills recommended." };
+    }
+
+    function renderSkillGrades() {
+      const radar = SKILL_RADAR || [];
+      const mount = document.getElementById('skillGradesMount');
+      mount.innerHTML = radar.map(s => {
+        const evalObj = getSkillGrade(s.score);
+        return `
+          <div style="display:flex; justify-content:space-between; align-items:center; padding:8px 0; border-bottom:1px solid var(--border);">
+            <div>
+              <div style="font-size:12px; font-weight:600;">${s.skill}</div>
+              <div class="muted" style="font-size:10px; margin-top:2px;">${evalObj.desc}</div>
+            </div>
+            <span class="badge ${s.score >= 80 ? 'badge-success' : s.score >= 60 ? 'badge-primary' : 'badge-danger'}" style="font-size:10px; padding:3px 6px; font-weight:bold;">${evalObj.grade}</span>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderCalendar() {
+      const mount = document.getElementById('calendarGridMount');
+      const daysInMonth = 31;
+      const startOffset = 2; // July 2026 starts on Wednesday
+      
+      const weekdays = ["M", "T", "W", "T", "F", "S", "S"];
+      let html = weekdays.map(w => `<div class="muted" style="font-size:9.5px; font-weight:bold; padding-bottom:4px;">${w}</div>`).join('');
+      
+      for (let i = 0; i < startOffset; i++) {
+        html += `<div></div>`;
+      }
+      
+      const cal = PRACTICE_CALENDAR || {};
+      
+      for (let d = 1; d <= daysInMonth; d++) {
+        const dateStr = `2026-07-${d.toString().padStart(2, '0')}`;
+        const activities = cal[dateStr] || [];
+        
+        let borderStyle = '1px solid var(--border)';
+        let bgStyle = 'var(--card2)';
+        
+        let indicatorDot = '';
+        if (activities.includes('practice') && activities.includes('challenge')) {
+          borderStyle = '1px dashed var(--accent)';
+          indicatorDot = '<span style="color:var(--accent); font-size:6px; position:absolute; bottom:2px; right:4px;">●</span>';
+        } else if (activities.includes('practice')) {
+          borderStyle = '1px solid var(--success)';
+          indicatorDot = '<span style="color:var(--success); font-size:6px; position:absolute; bottom:2px; right:4px;">●</span>';
+        } else if (activities.includes('challenge')) {
+          borderStyle = '1px solid var(--accent)';
+          indicatorDot = '<span style="color:var(--accent); font-size:6px; position:absolute; bottom:2px; right:4px;">●</span>';
+        } else if (activities.includes('match')) {
+          borderStyle = '1px solid var(--primary-light)';
+          indicatorDot = '<span style="color:var(--primary-light); font-size:6px; position:absolute; bottom:2px; right:4px;">●</span>';
+        }
+        
+        html += `
+          <div style="background:${bgStyle}; border:${borderStyle}; border-radius:6px; font-size:11px; padding:6px 0; min-height:28px; position:relative; font-weight:bold;">
+            ${d}
+            ${indicatorDot}
+          </div>
+        `;
+      }
+      mount.innerHTML = html;
+    }
+
+    renderSkillGrades();
+    renderCalendar();
+  </script>
+</body>
+</html>

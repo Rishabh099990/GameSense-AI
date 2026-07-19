@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <script>(function(){try{if(localStorage.getItem('gs-theme')==='light')document.documentElement.setAttribute('data-theme','light');}catch(e){}})();</script>
+  <script src="js/storage.js"></script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <title>AI Coach · GameSense AI</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="css/responsive.css" />
+  <link rel="stylesheet" href="css/enhancements.css" />
+</head>
+<body>
+  <div class="app-frame">
+    <div class="page" style="display:flex; flex-direction:column; height:100vh;">
+      <div class="px pt" style="display:flex; flex-direction:column; flex:1; min-height:0;">
+        <!-- Chat Hero Header Card -->
+        <div class="chat-header hero-card tilt-card" style="padding: 12px 16px; margin-top: 8px; margin-bottom: 12px; border-radius: 16px; display: flex; align-items: center; gap: 12px; background: linear-gradient(135deg, rgba(157,78,221,0.25), rgba(32,35,47,0.4));">
+          <div class="chat-avatar" style="width:36px; height:36px; border-radius:50%; background:var(--accent-ai); display:flex; align-items:center; justify-content:center; font-weight:bold; font-size:14px; box-shadow:0 0 10px rgba(157,78,221,0.4);">🤖</div>
+          <div>
+            <div class="font-ui" style="font-size:14px; font-weight:700;">AI Coach companion</div>
+            <div style="font-size:10.5px; color:var(--accent-success); font-weight:600; display:flex; align-items:center; gap:4px;">
+              <span style="display:inline-block; width:6px; height:6px; background:var(--accent-success); border-radius:50%; box-shadow:0 0 6px var(--accent-success);"></span> Online
+            </div>
+          </div>
+        </div>
+
+        <div id="chatWindow" class="chat-window no-scrollbar" style="flex:1; overflow-y:auto;"></div>
+
+        <div id="suggestedRow" class="suggested-row no-scrollbar"></div>
+
+        <button class="btn btn-secondary" style="width:100%; margin-bottom:12px; gap:8px;" onclick="goTo('practice.html')">
+          <span class="icon-mount" data-icon="dumbbell" data-size="15"></span> Start Practice Plan
+        </button>
+
+        <div class="chat-input-bar" style="margin-bottom:16px;">
+          <input type="text" id="chatInput" placeholder="Ask a follow-up…" onkeydown="if(event.key==='Enter') sendMessage()" />
+          <button class="icon-btn-sm" aria-label="Voice input"><span class="icon-mount" data-icon="mic" data-size="16"></span></button>
+          <button class="icon-btn-sm send" aria-label="Send" onclick="sendMessage()"><span class="icon-mount" data-icon="send" data-size="14"></span></button>
+        </div>
+      </div>
+    </div>
+    <div id="bottom-nav"></div>
+  </div>
+
+  <script src="js/user.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/notification.js"></script>
+  <script src="js/profile.js"></script>
+  <script src="js/challenge.js"></script>
+  <script src="js/practice.js"></script>
+  <script src="js/analytics.js"></script>
+  <script src="js/data.js"></script>
+  <script src="js/app.js"></script>
+  <script src="js/navigation.js"></script>
+  <script src="js/enhance.js"></script>
+  <script>
+    renderBottomNav('coach');
+    let msgIdCounter = 100;
+    let messages = GSStorage.get('chatMessages') || [];
+
+    function renderChat() {
+      const win = document.getElementById('chatWindow');
+      if (messages.length === 0) {
+        win.innerHTML = `<div class="empty-state" style="margin-top:40px;">
+          <div class="empty-state-icon" style="font-size:24px;">🤖</div>
+          <div class="empty-state-title">Chat with AI Coach</div>
+          <div class="empty-state-desc">Ask how to improve spray control, rotations, or analyze your landing zones.</div>
+        </div>`;
+      } else {
+        win.innerHTML = messages.map(
+          (m) => {
+            if (m.sender === 'ai') {
+              return `
+                <div style="display:flex; gap:8px; align-items:flex-start; margin-bottom:12px; animation: fadeSlideIn 0.3s ease-out forwards;">
+                  <div style="width:28px; height:28px; border-radius:50%; background:rgba(168,85,247,0.15); border:1px solid rgba(168,85,247,0.3); display:flex; align-items:center; justify-content:center; font-size:11px; flex-shrink:0; margin-top:2px;">🤖</div>
+                  <div class="chat-bubble ai" style="margin:0; border-top-left-radius:4px; max-width:calc(100% - 36px); background:linear-gradient(135deg, rgba(168,85,247,0.14), rgba(28,33,48,0.7)); border:1px solid rgba(168,85,247,0.2);">${m.text}</div>
+                </div>
+              `;
+            } else {
+              return `
+                <div style="display:flex; justify-content:flex-end; margin-bottom:12px; animation: fadeSlideIn 0.3s ease-out forwards;">
+                  <div class="chat-bubble user" style="margin:0; border-top-right-radius:4px; max-width:85%; background:linear-gradient(135deg, rgba(59,130,246,0.15), rgba(28,33,48,0.7)); border:1px solid rgba(59,130,246,0.25);">${m.text}</div>
+                </div>
+              `;
+            }
+          }
+        ).join('');
+      }
+      win.scrollTop = win.scrollHeight;
+    }
+
+    function renderSuggested() {
+      document.getElementById('suggestedRow').innerHTML = SUGGESTED_QUESTIONS.map(
+        (q) => `<button class="suggested-chip" onclick="sendMessage('${q.replace(/'/g, "\\'")}')">${q}</button>`
+      ).join('');
+    }
+
+    async function sendMessage(presetText) {
+      const input = document.getElementById('chatInput');
+      const text = presetText || input.value.trim();
+      if (!text) return;
+      
+      messages.push({ id: 'u' + msgIdCounter++, sender: 'user', text });
+      input.value = '';
+      renderChat();
+      
+      // Save user message to storage
+      GSStorage.set('chatMessages', messages);
+
+      const win = document.getElementById('chatWindow');
+      const typingEl = document.createElement('div');
+      typingEl.className = 'typing-indicator';
+      typingEl.innerHTML = '<span class="typing-dot"></span><span class="typing-dot"></span><span class="typing-dot"></span>';
+      win.appendChild(typingEl);
+      win.scrollTop = win.scrollHeight;
+
+      // Ask weekly challenge counter progress
+      GSChallenge.incrementChallengeProgress("w4"); // w4: Ask AI Coach 3 questions
+
+      try {
+        const reply = await GSApi.askCoach(text, messages);
+        typingEl.remove();
+        messages.push({
+          id: 'a' + msgIdCounter++,
+          sender: 'ai',
+          text: reply
+        });
+        renderChat();
+        
+        // Save conversation history
+        GSStorage.set('chatMessages', messages);
+      } catch (err) {
+        typingEl.remove();
+        messages.push({
+          id: 'a' + msgIdCounter++,
+          sender: 'ai',
+          text: "I experienced connection issues. Please check your developer API key config in settings."
+        });
+        renderChat();
+      }
+    }
+
+    document.querySelectorAll('.icon-mount').forEach((el) => {
+      el.innerHTML = icon(el.dataset.icon, Number(el.dataset.size) || 18);
+    });
+
+    renderChat();
+    renderSuggested();
+  </script>
+</body>
+</html>

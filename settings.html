@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <script>(function(){try{if(localStorage.getItem('gs-theme')==='light')document.documentElement.setAttribute('data-theme','light');}catch(e){}})();</script>
+  <script src="js/storage.js"></script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <title>Settings · GameSense AI</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="css/responsive.css" />
+  <link rel="stylesheet" href="css/enhancements.css" />
+  <style>
+    .settings-select {
+      background: var(--card2);
+      border: 1px solid var(--border);
+      color: white;
+      padding: 6px 10px;
+      border-radius: 8px;
+      font-family: inherit;
+      font-size: 11px;
+      outline: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="app-frame">
+    <div class="page no-nav">
+      <div id="top-bar"></div>
+      <div class="px" id="settingsMount" style="padding-bottom:20px;"></div>
+    </div>
+  </div>
+
+  <script src="js/user.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/notification.js"></script>
+  <script src="js/profile.js"></script>
+  <script src="js/challenge.js"></script>
+  <script src="js/practice.js"></script>
+  <script src="js/analytics.js"></script>
+  <script src="js/data.js"></script>
+  <script src="js/app.js"></script>
+  <script src="js/navigation.js"></script>
+  <script src="js/enhance.js"></script>
+  <script>
+    renderTopBar('Settings', '<button class="theme-toggle" aria-label="Toggle theme"></button>');
+
+    const settings = GSStorage.get('settings') || {
+      theme: "dark",
+      language: "en",
+      notifyMatchAnalysis: true,
+      notifyChallengeReminder: true,
+      notifyCoachFollowup: false,
+      apiKeys: { gemini: "", openai: "" },
+      apiProvider: "local"
+    };
+
+    function renderSettings() {
+      const GROUPS = [
+        { title: '⚙️ General Settings', icon: 'gear', rows: [
+          { label: 'Theme Setting', type: 'select', id: 'themeSelector', options: [
+            { val: 'dark', text: 'Dark Theme' },
+            { val: 'light', text: 'Light Theme' },
+            { val: 'auto', text: 'Automatic (System)' }
+          ], selected: settings.theme, onchange: 'changeThemeSetting(this.value)' },
+          { label: 'Interface Language', type: 'select', id: 'langSelector', options: [
+            { val: 'en', text: 'English' },
+            { val: 'hi', text: 'Hindi' },
+            { val: 'es', text: 'Spanish' }
+          ], selected: settings.language, onchange: 'changeLanguageSetting(this.value)' }
+        ]},
+        { title: '🤖 AI Coach Settings', icon: 'brain', rows: [
+          { label: 'AI Engine Provider', type: 'select', id: 'apiProviderSelector', options: [
+            { val: 'local', text: 'Offline Simulator' },
+            { val: 'gemini', text: 'Gemini API' },
+            { val: 'openai', text: 'OpenAI API' }
+          ], selected: settings.apiProvider, onchange: 'changeApiProvider(this.value)' },
+          { label: 'Configure API Keys', type: 'link', action: 'showApiKeysModal()' }
+        ]},
+        { title: '🔔 Notifications Settings', icon: 'bell', rows: [
+          { label: 'Match Analysis Ready', type: 'toggle', on: settings.notifyMatchAnalysis, key: 'notifyMatchAnalysis' },
+          { label: 'Daily Challenge Reminders', type: 'toggle', on: settings.notifyChallengeReminder, key: 'notifyChallengeReminder' },
+          { label: 'AI Coach Follow-ups', type: 'toggle', on: settings.notifyCoachFollowup, key: 'notifyCoachFollowup' },
+        ]},
+        { title: '🔒 Privacy & Storage Utilities', icon: 'lock', rows: [
+          { label: 'PWA Install Application', type: 'link', action: 'triggerPwaInstall()', id: 'pwaInstallRow' },
+          { label: 'Export Account Data (.json)', type: 'link', action: 'exportData()' },
+          { label: 'Import Backup File (.json)', type: 'link', action: 'triggerImportData()' },
+          { label: 'Reset Account (Wipe Database)', type: 'link', action: 'confirmResetAccount()', style: 'color:var(--danger);' },
+        ]},
+      ];
+
+      document.getElementById('settingsMount').innerHTML = GROUPS.map(
+        (g) => `
+        <div class="settings-group">
+          <div class="settings-group-title">${icon(g.icon, 12)} ${g.title}</div>
+          <div class="settings-list">
+            ${g.rows.map((r) => `
+              <div class="settings-row" id="${r.id || ''}" ${r.type === 'link' ? `role="button" tabindex="0" onclick="${r.action}" style="${r.style || ''}"` : ''}>
+                <span>${r.label}</span>
+                ${
+                  r.type === 'toggle'
+                    ? `<div class="toggle ${r.on ? 'on' : ''}" onclick="toggleSettingKey(this, '${r.key}')"><div class="toggle-knob"></div></div>`
+                    : r.type === 'select'
+                      ? `<select class="settings-select" onchange="${r.onchange}">${r.options.map(o => `<option value="${o.val}" ${r.selected === o.val ? 'selected' : ''}>${o.text}</option>`).join('')}</select>`
+                      : icon('chevronRight', 16)
+                }
+              </div>`).join('')}
+          </div>
+        </div>`
+      ).join('');
+      
+      checkPwaInstallState();
+    }
+
+    // Settings actions
+    function toggleSettingKey(toggleEl, key) {
+      const isCurrentlyOn = toggleEl.classList.contains('on');
+      // Toggle visual state (enhance.js has event listener but we sync database too)
+      settings[key] = !isCurrentlyOn;
+      GSStorage.set('settings', settings);
+      toast("Preference updated", "success");
+    }
+
+    function changeThemeSetting(val) {
+      settings.theme = val;
+      GSStorage.set('settings', settings);
+      
+      if (val === 'light') {
+        document.documentElement.setAttribute('data-theme', 'light');
+        localStorage.setItem('gs-theme', 'light');
+      } else if (val === 'dark') {
+        document.documentElement.removeAttribute('data-theme');
+        localStorage.setItem('gs-theme', 'dark');
+      } else {
+        // Auto system theme checks
+        const systemPrefersLight = window.matchMedia('(prefers-color-scheme: light)').matches;
+        if (systemPrefersLight) {
+          document.documentElement.setAttribute('data-theme', 'light');
+        } else {
+          document.documentElement.removeAttribute('data-theme');
+        }
+        localStorage.removeItem('gs-theme');
+      }
+      
+      toast(`Theme set to ${val}`, "success");
+    }
+
+    function changeLanguageSetting(val) {
+      settings.language = val;
+      GSStorage.set('settings', settings);
+      toast(`Language switched to ${val.toUpperCase()}`, "success");
+    }
+
+    function changeApiProvider(val) {
+      settings.apiProvider = val;
+      GSStorage.set('settings', settings);
+      toast(`AI Provider set to: ${val}`, "success");
+    }
+
+    function showApiKeysModal() {
+      const keys = settings.apiKeys || { gemini: "", openai: "" };
+      const formHtml = `
+        <h3 class="font-ui" style="font-size:15px; font-weight:600; margin-bottom:12px; text-align:left;">Configure API Keys</h3>
+        <form id="apiKeysForm" onsubmit="saveApiKeysForm(event)" style="display:flex; flex-direction:column; gap:12px; text-align:left;">
+          <p class="muted" style="font-size:11px; line-height:1.4;">API keys are stored securely in your browser's local storage and are sent directly to the AI service endpoints.</p>
+          <div class="auth-input-group">
+            <label style="font-size:9.5px; font-weight:600; color:var(--muted); text-transform:uppercase;">Gemini API Key</label>
+            <input type="password" id="keyGemini" value="${keys.gemini || ''}" placeholder="AIzaSy..." style="background:var(--card2); border:1px solid var(--border); padding:10px; color:white; border-radius:10px; font-family:inherit; outline:none; width:100%;" />
+          </div>
+          <div class="auth-input-group">
+            <label style="font-size:9.5px; font-weight:600; color:var(--muted); text-transform:uppercase;">OpenAI API Key</label>
+            <input type="password" id="keyOpenai" value="${keys.openai || ''}" placeholder="sk-proj-..." style="background:var(--card2); border:1px solid var(--border); padding:10px; color:white; border-radius:10px; font-family:inherit; outline:none; width:100%;" />
+          </div>
+          <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:12px;">
+            <button type="button" class="btn btn-secondary btn-md" onclick="closeModal()">Cancel</button>
+            <button type="submit" class="btn btn-primary btn-md">Save Keys</button>
+          </div>
+        </form>
+      `;
+      showModal(formHtml);
+    }
+
+    function saveApiKeysForm(e) {
+      e.preventDefault();
+      settings.apiKeys.gemini = document.getElementById('keyGemini').value.trim();
+      settings.apiKeys.openai = document.getElementById('keyOpenai').value.trim();
+      GSStorage.set('settings', settings);
+      closeModal();
+      toast("API keys saved successfully!", "success");
+    }
+
+    function exportData() {
+      const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(GSStorage.getAll(), null, 2));
+      const downloadAnchor = document.createElement('a');
+      downloadAnchor.setAttribute("href", dataStr);
+      downloadAnchor.setAttribute("download", `gamesense_export_${Date.now()}.json`);
+      document.body.appendChild(downloadAnchor);
+      downloadAnchor.click();
+      downloadAnchor.remove();
+      toast("Statistics JSON exported!", "success");
+    }
+
+    function triggerImportData() {
+      const input = document.createElement('input');
+      input.type = 'file';
+      input.accept = '.json';
+      input.onchange = (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (event) => {
+          try {
+            const db = JSON.parse(event.target.result);
+            if (db && db.player && db.matchHistory) {
+              GSStorage.saveAll(db);
+              toast("Database imported successfully!", "success");
+              setTimeout(() => { window.location.reload(); }, 1200);
+            } else {
+              toast("Invalid backup file structure.", "danger");
+            }
+          } catch(err) {
+            toast("Error reading backup file.", "danger");
+          }
+        };
+        reader.readAsText(file);
+      };
+      input.click();
+    }
+
+    async function confirmResetAccount() {
+      const confirmed = await confirmDialog("Are you sure you want to reset your account? This will delete all custom match uploads, practice drills progress, and custom settings permanently.", "Reset All Data");
+      if (confirmed) {
+        GSStorage.reset();
+        toast("Database cleared!", "success");
+        setTimeout(() => { window.location.reload(); }, 1000);
+      }
+    }
+
+    // PWA Install helper hooks
+    let deferredInstallPrompt = null;
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+      checkPwaInstallState();
+    });
+
+    function checkPwaInstallState() {
+      const row = document.getElementById('pwaInstallRow');
+      if (row) {
+        row.style.display = deferredInstallPrompt ? 'flex' : 'none';
+      }
+    }
+
+    async function triggerPwaInstall() {
+      if (!deferredInstallPrompt) return;
+      deferredInstallPrompt.prompt();
+      const choice = await deferredInstallPrompt.userChoice;
+      if (choice.outcome === 'accepted') {
+        toast("GameSense App Installed!", "success");
+        deferredInstallPrompt = null;
+        checkPwaInstallState();
+      }
+    }
+
+    renderSettings();
+  </script>
+</body>
+</html>

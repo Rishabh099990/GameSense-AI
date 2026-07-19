@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <script>(function(){try{if(localStorage.getItem('gs-theme')==='light')document.documentElement.setAttribute('data-theme','light');}catch(e){}})();</script>
+  <script src="js/storage.js"></script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <title>Profile · GameSense AI</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="css/responsive.css" />
+  <link rel="stylesheet" href="css/enhancements.css" />
+</head>
+<body>
+  <div class="app-frame">
+    <div class="page">
+      <div class="px pt">
+        <div style="display:flex; align-items:center; justify-content:space-between;">
+          <h1 class="font-ui" style="font-size:18px; font-weight:600;">Profile</h1>
+          <button class="topbar-back" onclick="goTo('settings.html')" aria-label="Settings">
+            <span class="icon-mount" data-icon="gear" data-size="16"></span>
+          </button>
+        </div>
+
+        <div class="hero-card tilt-card" style="margin-top:12px; display:flex; flex-direction:column; align-items:center; text-align:center;">
+          <!-- Interactive Avatar -->
+          <div style="position:relative; cursor:pointer;" onclick="triggerAvatarUpload()">
+            <div class="profile-avatar-lg" id="pAvatar" style="background-size:cover; background-position:center; display:flex; align-items:center; justify-content:center; overflow:hidden; border:2px solid var(--accent-gold); box-shadow:0 0 15px rgba(245,158,11,0.25);">GR</div>
+            <div style="position:absolute; bottom:0; right:0; background:var(--accent-xp); width:24px; height:24px; border-radius:50%; display:flex; align-items:center; justify-content:center; border:2px solid var(--bg); font-size:10px; color:white; font-weight:bold; box-shadow:0 2px 8px rgba(0,0,0,0.4);">✎</div>
+          </div>
+          <input type="file" id="avatarFileInput" accept="image/*" style="display:none;" onchange="handleAvatarSelected(this)" />
+          
+          <div class="font-display" style="font-size:18px; font-weight:800; margin-top:12px; color:#fff;" id="pName"></div>
+          <div class="muted" style="font-size:12px;" id="pUsername"></div>
+          <div style="display:flex; gap:8px; margin-top:10px;">
+            <span class="badge badge-primary" id="pTier"></span>
+            <span class="badge badge-neutral" id="pSeason"></span>
+          </div>
+          
+          <!-- Edit Info Button -->
+          <button class="btn btn-secondary btn-md" onclick="showEditProfileModal()" style="font-size:11px; padding:6px 14px; min-height:30px; border-radius:8px; margin-top:12px; width:auto; border-color:var(--border);">Edit Profile Info</button>
+        </div>
+
+        <h2 class="section-title">📊 Lifetime Statistics</h2>
+        <div style="display:grid; grid-template-columns:repeat(2,1fr); gap:10px; margin-top:10px; margin-bottom:12px;">
+          <div class="stat-card" style="padding:12px;"><div class="value" id="pLifetimeMatches">0</div><div class="label">Total Matches</div></div>
+          <div class="stat-card" style="padding:12px;"><div class="value" id="pLifetimeKills">0</div><div class="label">Total Kills</div></div>
+          <div class="stat-card" style="padding:12px;"><div class="value" id="pLifetimeWinRate">0%</div><div class="label">Win Rate</div></div>
+          <div class="stat-card" style="padding:12px;"><div class="value" id="pLifetimeKDA">0.0</div><div class="label">K/D Ratio</div></div>
+          <div class="stat-card" style="padding:12px;"><div class="value" id="pBestScore">0</div><div class="label">Best Match Score</div></div>
+          <div class="stat-card" style="padding:12px;"><div class="value" id="pStreak">0</div><div class="label">Current Streak</div></div>
+        </div>
+
+        <div class="card" style="margin-top:12px; display:flex; align-items:center; gap:12px;">
+          <div class="feature-icon"><span class="icon-mount" data-icon="crosshair" data-size="18"></span></div>
+          <div>
+            <div class="eyebrow" style="margin:0;">Favorite Weapon &amp; Map</div>
+            <div class="font-ui" style="font-size:13px; font-weight:500; margin-top:2px;" id="pWeapon"></div>
+          </div>
+        </div>
+
+        <div class="card" style="margin-top:12px; display:flex; align-items:center; gap:12px;">
+          <div class="feature-icon"><span class="icon-mount" data-icon="home" data-size="18"></span></div>
+          <div>
+            <div class="eyebrow" style="margin:0;">Favourite Landing Spot</div>
+            <div class="font-ui" style="font-size:13px; font-weight:500; margin-top:2px;" id="pLanding"></div>
+          </div>
+        </div>
+
+        <div class="card tilt-card" style="margin-top:12px; padding:16px;">
+          <div class="eyebrow" style="margin-bottom:6px; font-size:9.5px; color:var(--accent-analytics);">🗺️ Erangel Tactical Landing Map</div>
+          <p class="muted" style="font-size:10px; margin-bottom:12px;">Pulsing indicator marks your favorite landing zone. Click any spot to change it.</p>
+          <svg viewBox="0 0 200 200" style="width:100%; max-width:240px; height:auto; background:var(--card2); border:1px solid var(--border); border-radius:12px; margin:0 auto; display:block;">
+            <rect width="200" height="200" fill="#141a29" rx="12"/>
+            <path d="M 40 40 Q 100 20 160 30 T 170 120 T 130 160 Q 90 140 50 150 Z" fill="#1d273a" stroke="#2a3952" stroke-width="2"/>
+            <path d="M 60 165 L 140 165 L 120 195 L 80 195 Z" fill="#1d273a" stroke="#2a3952" stroke-width="2"/>
+            <line x1="85" y1="150" x2="85" y2="165" stroke="var(--border)" stroke-width="2" stroke-dasharray="2,2"/>
+            <line x1="115" y1="150" x2="115" y2="165" stroke="var(--border)" stroke-width="2" stroke-dasharray="2,2"/>
+            <g id="heatmapDots"></g>
+          </svg>
+        </div>
+
+        <div class="card" style="margin-top:12px;">
+          <div style="display:flex; align-items:center; justify-content:space-between;">
+            <div class="eyebrow" style="margin:0; color:var(--accent-gold);">👑 Current Rank &amp; Season Progress</div>
+            <span class="font-display" style="font-size:14px; color:var(--accent-gold);"><span id="pRp">0</span> RP</span>
+          </div>
+          <div class="font-ui" style="font-size:14px; font-weight:600; margin-top:4px;" id="pTier2"></div>
+          <div class="progress-track" style="margin-top:10px;"><div class="progress-fill" id="pRankProgress" style="background:var(--accent-gold);"></div></div>
+        </div>
+
+        <button class="drill-row" style="margin-top:16px; margin-bottom:8px; justify-content:space-between;" onclick="goTo('settings.html')">
+          <span class="font-ui" style="font-size:13px; font-weight:500;">Account Settings</span>
+          <span class="icon-mount muted" data-icon="chevronRight" data-size="16"></span>
+        </button>
+      </div>
+    </div>
+    <div id="bottom-nav"></div>
+  </div>
+
+  <script src="js/user.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/notification.js"></script>
+  <script src="js/profile.js"></script>
+  <script src="js/challenge.js"></script>
+  <script src="js/practice.js"></script>
+  <script src="js/analytics.js"></script>
+  <script src="js/data.js"></script>
+  <script src="js/app.js"></script>
+  <script src="js/navigation.js"></script>
+  <script src="js/enhance.js"></script>
+  <script>
+    renderBottomNav('profile');
+
+    function renderProfile() {
+      // Reload current values from storage globals
+      document.getElementById('pName').textContent = PLAYER.name;
+      document.getElementById('pUsername').textContent = PLAYER.username;
+      document.getElementById('pTier').textContent = PLAYER.tier;
+      document.getElementById('pSeason').textContent = 'Season ' + PLAYER.season;
+      
+      // Update lifetime stats fields
+      document.getElementById('pLifetimeMatches').textContent = PLAYER.matchesPlayed;
+      const historyMatches = MATCH_HISTORY || [];
+      const totalKills = historyMatches.reduce((sum, m) => sum + (m.kills || 0), 0);
+      document.getElementById('pLifetimeKills').textContent = totalKills;
+      document.getElementById('pLifetimeWinRate').textContent = PLAYER.winRate;
+      document.getElementById('pLifetimeKDA').textContent = PLAYER.kda;
+      
+      const bestScore = historyMatches.length > 0 ? Math.max(...historyMatches.map(m => m.score)) : 82;
+      document.getElementById('pBestScore').textContent = bestScore;
+      document.getElementById('pStreak').textContent = `${PLAYER.weeklyStreak} Days`;
+
+      document.getElementById('pWeapon').textContent = `${PLAYER.favouriteWeapon} · ${PLAYER.favouriteMap || 'Erangel'}`;
+      document.getElementById('pLanding').textContent = PLAYER.favouriteLandingSpot;
+      document.getElementById('pTier2').textContent = PLAYER.tier;
+      
+      const avatarEl = document.getElementById('pAvatar');
+      if (PLAYER.avatar && PLAYER.avatar.startsWith('data:image')) {
+        avatarEl.innerHTML = '';
+        avatarEl.style.backgroundImage = `url(${PLAYER.avatar})`;
+      } else {
+        avatarEl.style.backgroundImage = '';
+        avatarEl.textContent = PLAYER.avatar || PLAYER.name.substring(0, 2).toUpperCase();
+      }
+
+      countUp(document.getElementById('pRp'), PLAYER.rp, 1200);
+      setProgress(document.getElementById('pRankProgress'), PLAYER.rp, PLAYER.rpToNext);
+      
+      // Render map markers
+      renderMapHeatmap();
+    }
+
+    const LANDING_COORDS = {
+      "Pochinki": { x: 95, y: 100 },
+      "Military Base": { x: 100, y: 180 },
+      "Yasnaya Polyana": { x: 140, y: 65 },
+      "Georgopol": { x: 55, y: 65 },
+      "School": { x: 110, y: 85 },
+      "Novorepnoye": { x: 135, y: 140 },
+      "Mylta": { x: 135, y: 115 },
+      "Primorsk": { x: 50, y: 135 },
+      "Rozhok": { x: 105, y: 70 }
+    };
+
+    function renderMapHeatmap() {
+      const fav = PLAYER.favouriteLandingSpot || "Pochinki";
+      const mount = document.getElementById('heatmapDots');
+      if (!mount) return;
+      
+      let html = '';
+      for (const [loc, coords] of Object.entries(LANDING_COORDS)) {
+        const isFav = loc.toLowerCase().trim() === fav.toLowerCase().trim();
+        const color = isFav ? 'var(--accent)' : 'var(--primary-light)';
+        const radius = isFav ? 7 : 4.5;
+        const pulse = isFav ? `
+          <circle cx="${coords.x}" cy="${coords.y}" r="${radius + 4}" fill="${color}" opacity="0.3">
+            <animate attributeName="r" values="${radius};${radius + 5};${radius}" dur="2.2s" repeatCount="indefinite" />
+            <animate attributeName="opacity" values="0.4;0;0.4" dur="2.2s" repeatCount="indefinite" />
+          </circle>
+        ` : '';
+        
+        html += `
+          ${pulse}
+          <circle cx="${coords.x}" cy="${coords.y}" r="${radius}" fill="${color}" stroke="black" stroke-width="1" style="cursor:pointer;" onclick="selectLandingSpot('${loc}')">
+            <title>${loc} ${isFav ? '(Favourite)' : ''}</title>
+          </circle>
+          <text x="${coords.x}" y="${coords.y - radius - 3}" fill="white" font-size="7.5px" font-family="monospace" font-weight="bold" text-anchor="middle" opacity="${isFav ? 1 : 0.45}" style="pointer-events:none; text-shadow:0 1px 2px rgba(0,0,0,0.8);">${loc}</text>
+        `;
+      }
+      mount.innerHTML = html;
+    }
+
+    function selectLandingSpot(loc) {
+      const db = GSStorage.getAll();
+      db.player.favouriteLandingSpot = loc;
+      GSStorage.saveAll(db);
+      GSStorage.syncGlobals();
+      renderProfile();
+      toast(`Favorite Landing Spot changed to ${loc}!`, "success");
+    }
+
+    document.querySelectorAll('.icon-mount').forEach((el) => {
+      el.innerHTML = icon(el.dataset.icon, Number(el.dataset.size) || 18);
+    });
+
+    renderProfile();
+
+    // --- Profile Editing Actions ---
+    function triggerAvatarUpload() {
+      document.getElementById('avatarFileInput').click();
+    }
+
+    function handleAvatarSelected(input) {
+      if (!input.files || !input.files[0]) return;
+      GSProfile.handleImageUpload(input.files[0], (base64) => {
+        toast("Profile picture updated!", "success");
+        renderProfile();
+      });
+    }
+
+    function showEditProfileModal() {
+      const weapons = ["M416", "AKM", "UMP45", "AWM", "M16A4", "M762", "DP-28"];
+      const spots = ["Pochinki", "Military Base", "Yasnaya Polyana", "Georgopol", "School", "Novorepnoye"];
+      const playstyles = ["Aggressive Rusher", "Tactical Rotator", "Passive Support", "Duo Entry Fragger", "Designated Sniper"];
+
+      const modalHtml = `
+        <h3 class="font-ui" style="font-size:15px; font-weight:600; margin-bottom:12px; text-align:left;">Edit Profile Information</h3>
+        <form id="editProfileForm" onsubmit="submitProfileForm(event)" style="display:flex; flex-direction:column; gap:10px; text-align:left;">
+          <div class="auth-input-group">
+            <label style="font-size:9.5px; font-weight:600; color:var(--muted); text-transform:uppercase;">Name</label>
+            <input type="text" id="editName" value="${PLAYER.name}" required style="background:var(--card2); border:1px solid var(--border); padding:10px; color:white; border-radius:10px; font-family:inherit; outline:none; width:100%;" />
+          </div>
+          <div class="auth-input-group">
+            <label style="font-size:9.5px; font-weight:600; color:var(--muted); text-transform:uppercase;">Username</label>
+            <input type="text" id="editUsername" value="${PLAYER.username}" required style="background:var(--card2); border:1px solid var(--border); padding:10px; color:white; border-radius:10px; font-family:inherit; outline:none; width:100%;" />
+          </div>
+          <div class="auth-input-group">
+            <label style="font-size:9.5px; font-weight:600; color:var(--muted); text-transform:uppercase;">Linked BGMI ID</label>
+            <input type="text" id="editBgmiId" value="${PLAYER.bgmiId || ''}" style="background:var(--card2); border:1px solid var(--border); padding:10px; color:white; border-radius:10px; font-family:inherit; outline:none; width:100%;" />
+          </div>
+          <div class="auth-input-group">
+            <label style="font-size:9.5px; font-weight:600; color:var(--muted); text-transform:uppercase;">Favourite Weapon</label>
+            <select id="editFavWeapon" style="background:var(--card2); border:1px solid var(--border); padding:10px; color:white; border-radius:10px; font-family:inherit; outline:none; width:100%;">
+              ${weapons.map(w => `<option value="${w}" ${PLAYER.favouriteWeapon === w ? 'selected' : ''}>${w}</option>`).join('')}
+            </select>
+          </div>
+          <div class="auth-input-group">
+            <label style="font-size:9.5px; font-weight:600; color:var(--muted); text-transform:uppercase;">Landing Spot</label>
+            <select id="editLandingSpot" style="background:var(--card2); border:1px solid var(--border); padding:10px; color:white; border-radius:10px; font-family:inherit; outline:none; width:100%;">
+              ${spots.map(s => `<option value="${s}" ${PLAYER.favouriteLandingSpot === s ? 'selected' : ''}>${s}</option>`).join('')}
+            </select>
+          </div>
+          <div class="auth-input-group">
+            <label style="font-size:9.5px; font-weight:600; color:var(--muted); text-transform:uppercase;">Playstyle</label>
+            <select id="editPlaystyle" style="background:var(--card2); border:1px solid var(--border); padding:10px; color:white; border-radius:10px; font-family:inherit; outline:none; width:100%;">
+              ${playstyles.map(p => `<option value="${p}" ${PLAYER.playstyle === p ? 'selected' : ''}>${p}</option>`).join('')}
+            </select>
+          </div>
+          <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:12px;">
+            <button type="button" class="btn btn-secondary btn-md" onclick="closeModal()">Cancel</button>
+            <button type="submit" class="btn btn-primary btn-md">Save Changes</button>
+          </div>
+        </form>
+      `;
+      showModal(modalHtml);
+    }
+
+    function submitProfileForm(e) {
+      e.preventDefault();
+      
+      const formData = {
+        name: document.getElementById('editName').value.trim(),
+        username: document.getElementById('editUsername').value.trim(),
+        bgmiId: document.getElementById('editBgmiId').value.trim(),
+        favouriteWeapon: document.getElementById('editFavWeapon').value,
+        favouriteLandingSpot: document.getElementById('editLandingSpot').value,
+        playstyle: document.getElementById('editPlaystyle').value
+      };
+
+      GSProfile.saveProfile(formData);
+      closeModal();
+      renderProfile();
+      toast("Changes saved successfully!", "success");
+    }
+  </script>
+</body>
+</html>

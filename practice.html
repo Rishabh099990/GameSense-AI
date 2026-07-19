@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <script>(function(){try{if(localStorage.getItem('gs-theme')==='light')document.documentElement.setAttribute('data-theme','light');}catch(e){}})();</script>
+  <script src="js/storage.js"></script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <title>Practice Plan · GameSense AI</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="css/responsive.css" />
+  <link rel="stylesheet" href="css/enhancements.css" />
+</head>
+<body>
+  <div class="app-frame">
+    <div class="page">
+      <div class="px pt">
+        <!-- Practice Hero Card -->
+        <div class="hero-card tilt-card" style="margin-top: 8px; margin-bottom: 20px;">
+          <h1 class="font-display" style="font-size:22px; font-weight:800; color:#fff;">🎯 Practice Plan</h1>
+          <p class="muted" style="font-size:12px; margin-top:2px; margin-bottom:16px;">One focused drill at a time — not a backlog.</p>
+          <div style="display:flex; align-items:center; justify-content:space-between;">
+            <div class="eyebrow" style="margin:0; color:var(--accent-xp);">Weekly Goal</div>
+            <div style="display:flex; align-items:center; gap:4px; font-size:11.5px; font-family:var(--font-ui); font-weight:600; color:var(--accent-xp);">
+              <span class="icon-mount" data-icon="zap" data-size="12"></span> <span id="xpText"></span>
+            </div>
+          </div>
+          <div class="progress-track" style="margin-top:10px;"><div class="progress-fill" id="weeklyProgress" style="background:var(--accent-xp);"></div></div>
+        </div>
+
+        <!-- AI Recommendations -->
+        <h2 class="section-title">🤖 AI Recommendations</h2>
+        <div id="aiRecommendationsList" style="display:flex; flex-direction:column; gap:10px; margin-bottom:16px;"></div>
+
+        <h2 class="section-title">🎯 Today's Drills</h2>
+        <div id="drillList" style="display:flex; flex-direction:column; gap:10px;"></div>
+      </div>
+    </div>
+    <div id="bottom-nav"></div>
+  </div>
+
+  <script src="js/user.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/notification.js"></script>
+  <script src="js/profile.js"></script>
+  <script src="js/challenge.js"></script>
+  <script src="js/practice.js"></script>
+  <script src="js/analytics.js"></script>
+  <script src="js/data.js"></script>
+  <script src="js/app.js"></script>
+  <script src="js/navigation.js"></script>
+  <script src="js/enhance.js"></script>
+  <script>
+    renderBottomNav(''); 
+    const weeklyGoalXp = 400;
+
+    function xpEarned() { 
+      const currentDrills = GSPractice.getDrills();
+      return currentDrills.filter((d) => d.completed).length * 60; 
+    }
+
+    function renderDrills() {
+      const currentDrills = GSPractice.getDrills();
+      document.getElementById('xpText').textContent = `${xpEarned()}/${weeklyGoalXp} XP`;
+      setProgress(document.getElementById('weeklyProgress'), xpEarned(), weeklyGoalXp);
+
+      document.getElementById('drillList').innerHTML = currentDrills.map(
+        (d, i) => `
+        <button class="drill-row fade-slide-in" style="animation-delay:${i * 0.05}s;" onclick="toggleDrill('${d.id}')">
+          <span class="drill-check ${d.completed ? 'completed' : ''}">${icon(d.completed ? 'checkCircle' : 'circle', 20)}</span>
+          <div style="flex:1;">
+            <div class="drill-title ${d.completed ? 'completed' : ''}">${d.title}</div>
+            <div class="drill-meta">
+              <span class="badge badge-primary">${d.skillTag}</span>
+              <span class="badge badge-neutral">${d.difficulty}</span>
+              <span class="duration">${icon('clock', 10)} ${d.durationMin} min</span>
+            </div>
+          </div>
+        </button>`
+      ).join('');
+    }
+
+    function toggleDrill(id) {
+      const currentDrills = GSPractice.getDrills();
+      const drill = currentDrills.find((d) => d.id === id);
+      if (!drill) return;
+
+      if (drill.completed) {
+        GSPractice.toggleDrillStatus(id);
+        renderDrills();
+        renderRecommendations();
+        toast('Drill reset to incomplete', 'info');
+      } else {
+        GSPractice.showTimerModal(id, () => {
+          renderDrills();
+          renderRecommendations();
+        });
+      }
+    }
+
+    // Dynamic recommendations renderer
+    function renderRecommendations() {
+      const matches = MATCH_HISTORY || [];
+      const mount = document.getElementById('aiRecommendationsList');
+      
+      let lowAccuracy = true;
+      let lowSurvival = false;
+      
+      if (matches.length > 0) {
+        const totalAccuracy = matches.reduce((sum, m) => sum + (m.accuracy || 0), 0);
+        const avgAccuracy = totalAccuracy / matches.length;
+        
+        const parseMins = (timeStr) => {
+          const parts = timeStr.split(':');
+          return parseFloat(parts[0]) + (parseFloat(parts[1] || 0) / 60);
+        };
+        const totalSurvival = matches.reduce((sum, m) => sum + parseMins(m.survivalTime), 0);
+        const avgSurvival = totalSurvival / matches.length;
+        
+        lowAccuracy = avgAccuracy < 28;
+        lowSurvival = avgSurvival < 14;
+      }
+      
+      const recs = [];
+      if (lowAccuracy) {
+        recs.push({ id: "rec_aim1", title: "Recoil Control — M416 4x sprays", skillTag: "Aim", difficulty: "Medium", durationMin: 10, completed: false });
+        recs.push({ id: "rec_aim2", title: "TDM Practice — Close range hip fire", skillTag: "Aim", difficulty: "Hard", durationMin: 15, completed: false });
+      }
+      if (lowSurvival) {
+        recs.push({ id: "rec_rot1", title: "Safe Landing — Compound drops", skillTag: "Rotation", difficulty: "Easy", durationMin: 12, completed: false });
+        recs.push({ id: "rec_rot2", title: "Edge Rotation — Blue zone timings", skillTag: "Rotation", difficulty: "Medium", durationMin: 15, completed: false });
+      }
+      if (recs.length === 0) {
+        recs.push({ id: "rec_gen1", title: "Reflex Trigger — 1v1 Arena", skillTag: "Reaction", difficulty: "Hard", durationMin: 10, completed: false });
+      }
+
+      const allDrills = GSPractice.getDrills();
+      
+      mount.innerHTML = recs.map((d, i) => {
+        const isDone = allDrills.some(cd => cd.title === d.title && cd.completed) || d.completed;
+        return `
+          <button class="drill-row fade-slide-in" style="animation-delay:${i * 0.05}s; border-color:var(--accent); text-align:left;" onclick="toggleRecommendation('${d.id}', '${d.title}')">
+            <span class="drill-check ${isDone ? 'completed' : ''}">${icon(isDone ? 'checkCircle' : 'circle', 20)}</span>
+            <div style="flex:1;">
+              <div class="drill-title ${isDone ? 'completed' : ''}">${d.title}</div>
+              <div class="drill-meta">
+                <span class="badge badge-accent" style="color:black; font-weight:bold;">AI REC</span>
+                <span class="badge badge-primary">${d.skillTag}</span>
+                <span class="badge badge-neutral">${d.difficulty}</span>
+                <span class="duration">${icon('clock', 10)} ${d.durationMin} min</span>
+              </div>
+            </div>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function toggleRecommendation(recId, recTitle) {
+      // Find matching drill by title or add a temporary one in local storage list
+      const currentDrills = GSPractice.getDrills();
+      let match = currentDrills.find(d => d.title === recTitle);
+      
+      if (!match) {
+        // Dynamically add to user drills array
+        const newDrill = { id: recId, title: recTitle, skillTag: "AI Rec", durationMin: 12, difficulty: "Medium", completed: false };
+        const db = GSStorage.getAll();
+        db.drills.push(newDrill);
+        GSStorage.saveAll(db);
+        match = newDrill;
+      }
+      
+      if (match.completed) {
+        GSPractice.toggleDrillStatus(match.id);
+        renderDrills();
+        renderRecommendations();
+        toast('Drill reset to incomplete', 'info');
+      } else {
+        GSPractice.showTimerModal(match.id, () => {
+          renderDrills();
+          renderRecommendations();
+        });
+      }
+    }
+
+    renderDrills();
+    renderRecommendations();
+  </script>
+</body>
+</html>

@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <script>(function(){try{if(localStorage.getItem('gs-theme')==='light')document.documentElement.setAttribute('data-theme','light');}catch(e){}})();</script>
+  <script src="js/storage.js"></script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <title>Match History · GameSense AI</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="css/responsive.css" />
+  <link rel="stylesheet" href="css/enhancements.css" />
+</head>
+<body>
+  <div class="app-frame">
+    <div class="page no-nav">
+      <div id="top-bar"></div>
+      <div class="px">
+        <div class="search-bar">
+          <span class="icon-mount" data-icon="search" data-size="15"></span>
+          <input type="text" id="searchInput" placeholder="Search map, weapon, rank, score..." oninput="resetPageAndRender()" />
+        </div>
+
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-top:10px; margin-bottom:12px;">
+          <!-- Map Filter -->
+          <select id="mapFilterSelect" onchange="resetPageAndRender()" style="background:var(--card); border:1px solid var(--border); padding:8px 12px; color:white; border-radius:8px; font-family:inherit; font-size:11px; flex:1; outline:none; height:32px;">
+            <option value="All">All Maps</option>
+            <option value="Erangel">Erangel</option>
+            <option value="Livik">Livik</option>
+            <option value="Sanhok">Sanhok</option>
+            <option value="Miramar">Miramar</option>
+            <option value="Vikendi">Vikendi</option>
+          </select>
+
+          <!-- Sort Selector -->
+          <select id="sortSelect" onchange="resetPageAndRender()" style="background:var(--card); border:1px solid var(--border); padding:8px 12px; color:white; border-radius:8px; font-family:inherit; font-size:11px; flex:1; outline:none; height:32px;">
+            <option value="newest">Newest Date</option>
+            <option value="oldest">Oldest Date</option>
+            <option value="kills">Most Kills</option>
+            <option value="score">Highest Score</option>
+            <option value="placement">Best Placement</option>
+          </select>
+        </div>
+
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; font-size:11px;">
+          <label style="display:flex; align-items:center; gap:6px; cursor:pointer; color:white;">
+            <input type="checkbox" id="favOnlyCheckbox" onchange="resetPageAndRender()" style="accent-color:var(--accent);" />
+            <span>Show Favorites Only ⭐</span>
+          </label>
+          <button class="btn btn-secondary btn-md" id="btnCompareChecked" onclick="compareCheckedMatches()" style="font-size:10px; padding:2px 8px; min-height:26px; border-radius:6px; display:none; border-color:var(--border); width:auto; background:transparent;">Compare Checked</button>
+        </div>
+
+        <div class="chip-row" id="chipRow"></div>
+
+        <div class="pull-refresh" id="pullRefresh" onclick="handleRefresh()" style="cursor:pointer;">
+          <span class="icon-mount" data-icon="refresh" data-size="14"></span>
+          <span id="refreshLabel">Pull to refresh</span>
+        </div>
+        <div id="matchList" style="display:flex; flex-direction:column; gap:8px;"></div>
+
+        <!-- Pagination Controls -->
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-top:20px; margin-bottom:24px;" id="paginationControls">
+          <button class="btn btn-secondary btn-md" id="prevPageBtn" onclick="changePage(-1)" style="min-height:32px; padding:0 12px; font-size:11.5px; border-radius:8px;">Previous</button>
+          <span class="muted" style="font-size:11.5px; font-weight:500;" id="pageIndicator">Page 1 of 1</span>
+          <button class="btn btn-secondary btn-md" id="nextPageBtn" onclick="changePage(1)" style="min-height:32px; padding:0 12px; font-size:11.5px; border-radius:8px;">Next</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/user.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/notification.js"></script>
+  <script src="js/profile.js"></script>
+  <script src="js/challenge.js"></script>
+  <script src="js/practice.js"></script>
+  <script src="js/analytics.js"></script>
+  <script src="js/data.js"></script>
+  <script src="js/app.js"></script>
+  <script src="js/navigation.js"></script>
+  <script src="js/enhance.js"></script>
+  <script>
+    renderTopBar('Match History');
+    const filters = ['All', 'Solo', 'Duo', 'Squad'];
+    let activeFilter = 'All';
+    
+    // Pagination fields
+    let currentPage = 1;
+    const itemsPerPage = 5;
+
+    function renderChips() {
+      document.getElementById('chipRow').innerHTML = filters.map(
+        (f) => `<button class="chip ${f === activeFilter ? 'active' : ''}" onclick="setFilter('${f}')">${f}</button>`
+      ).join('');
+    }
+    
+    function setFilter(f) { 
+      activeFilter = f; 
+      renderChips(); 
+      resetPageAndRender(); 
+    }
+
+    function resetPageAndRender() {
+      currentPage = 1;
+      renderList();
+    }
+
+    function changePage(delta) {
+      currentPage += delta;
+      renderList();
+    }
+
+    function renderList() {
+      const query = document.getElementById('searchInput').value.toLowerCase();
+      const mapFilter = document.getElementById('mapFilterSelect').value;
+      const sortBy = document.getElementById('sortSelect').value;
+      const favsOnly = document.getElementById('favOnlyCheckbox').checked;
+      
+      // Filter list
+      let filtered = MATCH_HISTORY.filter((m) => {
+        const matchesMode = activeFilter === 'All' || m.mode === activeFilter;
+        const matchesMap = mapFilter === 'All' || m.map === mapFilter;
+        
+        // Favorite filter
+        const matchesFav = !favsOnly || FAVORITES.includes(m.id);
+        
+        // Search note text if configured
+        const noteText = MATCH_NOTES[m.id] ? MATCH_NOTES[m.id].toLowerCase() : '';
+        
+        // Extended search: map, date, weapon, mode, score, rank, notes
+        const matchesQuery = 
+          m.map.toLowerCase().includes(query) || 
+          m.mode.toLowerCase().includes(query) || 
+          (m.weapon && m.weapon.toLowerCase().includes(query)) ||
+          m.date.toLowerCase().includes(query) || 
+          m.score.toString().includes(query) ||
+          `#${m.placement}`.includes(query) ||
+          m.placement.toString().includes(query) ||
+          noteText.includes(query);
+          
+        return matchesMode && matchesMap && matchesFav && matchesQuery;
+      });
+
+      // Sort list
+      filtered.sort((a, b) => {
+        if (sortBy === 'newest') return 1; 
+        if (sortBy === 'oldest') return -1;
+        if (sortBy === 'kills') return b.kills - a.kills;
+        if (sortBy === 'score') return b.score - a.score;
+        if (sortBy === 'placement') return a.placement - b.placement;
+        return 0;
+      });
+
+      // Pagination
+      const totalItems = filtered.length;
+      const totalPages = Math.max(1, Math.ceil(totalItems / itemsPerPage));
+      if (currentPage > totalPages) currentPage = totalPages;
+      if (currentPage < 1) currentPage = 1;
+
+      // Slice page
+      const pageItems = filtered.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
+
+      // Render items with checkboxes and note subtitles
+      document.getElementById('matchList').innerHTML = pageItems.length
+        ? pageItems.map(m => {
+            const isFav = FAVORITES.includes(m.id);
+            const favIndicator = isFav ? `<span style="color:var(--accent); font-size:12px; margin-right:4px;">★</span>` : '';
+            const noteContent = MATCH_NOTES[m.id] 
+              ? `<div class="muted" style="font-size:10px; margin-top:2px; font-style:italic; padding-left:24px; text-overflow:ellipsis; overflow:hidden; white-space:nowrap;">Note: ${MATCH_NOTES[m.id]}</div>` 
+              : '';
+            return `
+              <div style="display:flex; flex-direction:column; gap:2px; margin-bottom:4px; width:100%;">
+                <div style="display:flex; align-items:center; gap:8px; width:100%;">
+                  <input type="checkbox" class="match-compare-chk" value="${m.id}" onchange="handleCompareCheckChange()" style="accent-color:var(--accent); width:16px; height:16px; cursor:pointer;" />
+                  <div style="flex:1; width:calc(100% - 24px);">
+                    ${matchCardHTML(m)}
+                  </div>
+                </div>
+                ${noteContent}
+              </div>
+            `;
+          }).join('')
+        : `<div class="empty-state">
+            <div class="empty-state-icon" style="font-size:24px;">🔍</div>
+            <div class="empty-state-title">No matches found</div>
+            <div class="empty-state-desc">Try a different search query or change filters.</div>
+          </div>`;
+
+      // Update Pagination UI
+      document.getElementById('pageIndicator').textContent = `Page ${currentPage} of ${totalPages}`;
+      document.getElementById('prevPageBtn').disabled = currentPage === 1;
+      document.getElementById('nextPageBtn').disabled = currentPage === totalPages;
+      document.getElementById('prevPageBtn').style.opacity = currentPage === 1 ? '0.4' : '1';
+      document.getElementById('nextPageBtn').style.opacity = currentPage === totalPages ? '0.4' : '1';
+      
+      // Update checkbutton state
+      handleCompareCheckChange();
+    }
+
+    // Compare checks logic
+    function handleCompareCheckChange() {
+      const checked = document.querySelectorAll('.match-compare-chk:checked');
+      const compareBtn = document.getElementById('btnCompareChecked');
+      if (checked.length >= 2) {
+        compareBtn.style.display = 'block';
+        compareBtn.textContent = `Compare Checked (${checked.length})`;
+      } else {
+        compareBtn.style.display = 'none';
+      }
+    }
+
+    function compareCheckedMatches() {
+      const checked = document.querySelectorAll('.match-compare-chk:checked');
+      if (checked.length !== 2) {
+        toast("Please select exactly 2 matches to compare", "info");
+        return;
+      }
+      
+      const id1 = checked[0].value;
+      const id2 = checked[1].value;
+      
+      const m1 = MATCH_HISTORY.find(m => m.id === id1);
+      const m2 = MATCH_HISTORY.find(m => m.id === id2);
+      
+      if (!m1 || !m2) return;
+
+      const compareStat = (label, v1, v2) => {
+        return `
+          <div class="muted" style="text-align:left; font-size:11px;">${label}</div>
+          <div style="font-weight:600; text-align:center;">${v1}</div>
+          <div style="font-weight:600; text-align:center;">${v2}</div>
+        `;
+      };
+
+      const modalHtml = `
+        <h3 class="font-ui" style="font-size:14px; font-weight:600; margin-bottom:14px; text-align:left;">Match Comparison</h3>
+        <div style="display:grid; grid-template-columns:1.2fr 1fr 1fr; gap:12px 6px; align-items:center; margin-bottom:16px;">
+          <div class="muted" style="font-size:10px; text-transform:uppercase;">METRIC</div>
+          <div style="font-weight:bold; color:var(--accent); text-align:center; font-size:11.5px;">${m1.map} (#${m1.placement})</div>
+          <div style="font-weight:bold; color:var(--primary-light); text-align:center; font-size:11.5px;">${m2.map} (#${m2.placement})</div>
+          
+          ${compareStat("Placement", "#" + m1.placement, "#" + m2.placement)}
+          ${compareStat("Kills", m1.kills, m2.kills)}
+          ${compareStat("Damage", m1.damage, m2.damage)}
+          ${compareStat("Accuracy", m1.accuracy + "%", m2.accuracy + "%")}
+          ${compareStat("Headshots", m1.headshotPct + "%", m2.headshotPct + "%")}
+          ${compareStat("Weapon", m1.weapon || "N/A", m2.weapon || "N/A")}
+          ${compareStat("Overall Score", m1.score, m2.score)}
+        </div>
+        <div style="display:flex; justify-content:flex-end;">
+          <button class="btn btn-secondary btn-md" onclick="closeModal()">Close Comparison</button>
+        </div>
+      `;
+      showModal(modalHtml);
+    }
+
+    function handleRefresh() {
+      const icon_ = document.querySelector('#pullRefresh svg');
+      icon_.classList.add('spinning');
+      document.getElementById('refreshLabel').textContent = 'Refreshing…';
+      setTimeout(() => {
+        icon_.classList.remove('spinning');
+        document.getElementById('refreshLabel').textContent = 'Pull to refresh';
+        resetPageAndRender();
+      }, 900);
+    }
+
+    document.querySelectorAll('.icon-mount').forEach((el) => {
+      el.innerHTML = icon(el.dataset.icon, Number(el.dataset.size) || 18);
+    });
+
+    renderChips();
+    renderList();
+  </script>
+</body>
+</html>

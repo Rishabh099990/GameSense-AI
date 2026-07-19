@@ -1,0 +1,331 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <script>(function(){try{if(localStorage.getItem('gs-theme')==='light')document.documentElement.setAttribute('data-theme','light');}catch(e){}})();</script>
+  <script src="js/storage.js"></script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <title>Analysis · GameSense AI</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="css/responsive.css" />
+  <link rel="stylesheet" href="css/enhancements.css" />
+</head>
+<body>
+  <div class="app-frame">
+    <div class="page">
+      <div class="px pt">
+        <!-- Analysis Hero Card -->
+        <div class="hero-card tilt-card" style="margin-top: 8px; margin-bottom: 20px;">
+          <h1 class="font-display" style="font-size:22px; font-weight:800; color:#fff;">🧠 AI Match Analysis</h1>
+          <p class="muted" style="font-size:12px; margin-top:2px; margin-bottom:16px;">Your skill breakdown, updated after every match.</p>
+          <div style="display:flex; gap:8px;">
+            <button class="btn btn-primary btn-md" onclick="triggerScreenshotUpload()" style="flex:1;">
+              Upload Screenshot
+            </button>
+            <button class="btn btn-secondary btn-md" onclick="showManualStatsModal()" style="flex:1;">
+              Input Stats
+            </button>
+          </div>
+          <input type="file" id="screenshotInput" accept="image/*" style="display:none;" onchange="handleScreenshotSelected(this)" />
+        </div>
+
+        <div class="card" style="margin-top:20px;">
+          <div class="eyebrow" style="margin-bottom:4px;">Skill Radar</div>
+          <div id="radarLoading" style="height:240px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px;">
+            <div class="skeleton skeleton-circle" style="width:180px; height:180px;"></div>
+            <div class="skeleton skeleton-text" style="width:60%;"></div>
+          </div>
+          <div id="radarChart" style="display:none;"></div>
+          <div id="radarScores" class="stat-grid-3" style="grid-template-columns:repeat(4,1fr); margin-top:8px;"></div>
+        </div>
+
+        <div class="card" style="margin-top:16px;">
+          <div class="eyebrow" style="margin-bottom:8px;">Weekly Improvement</div>
+          <div id="areaChart"></div>
+        </div>
+
+        <h2 class="section-title">📜 Select a Match to Analyze</h2>
+        <div id="matchList" style="display:flex; flex-direction:column; gap:8px;"></div>
+      </div>
+    </div>
+    <div id="bottom-nav"></div>
+  </div>
+
+  <script src="js/user.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/notification.js"></script>
+  <script src="js/profile.js"></script>
+  <script src="js/challenge.js"></script>
+  <script src="js/practice.js"></script>
+  <script src="js/analytics.js"></script>
+  <script src="js/data.js"></script>
+  <script src="js/app.js"></script>
+  <script src="js/navigation.js"></script>
+  <script src="js/charts.js"></script>
+  <script src="js/enhance.js"></script>
+  <script>
+    renderBottomNav('analysis');
+
+    document.getElementById('radarScores').innerHTML = SKILL_RADAR.map(
+      (s) => `<div style="text-align:center;"><div class="font-display" style="font-size:14px; color:var(--primary-light);">${s.score}</div><div class="muted" style="font-size:9px;">${s.skill}</div></div>`
+    ).join('');
+
+    setTimeout(() => {
+      document.getElementById('radarLoading').style.display = 'none';
+      const chart = document.getElementById('radarChart');
+      chart.style.display = 'block';
+      renderRadarChart(chart, SKILL_RADAR);
+    }, 500);
+
+    renderAreaChart(document.getElementById('areaChart'), WEEKLY_IMPROVEMENT);
+
+    document.getElementById('matchList').innerHTML = RECENT_MATCHES.map(matchCardHTML).join('');
+
+    // --- Match Upload / Simulated OCR Logic ---
+    function triggerScreenshotUpload() {
+      document.getElementById('screenshotInput').click();
+    }
+
+    function handleScreenshotSelected(input) {
+      if (!input.files || !input.files[0]) return;
+      
+      const fileUrl = URL.createObjectURL(input.files[0]);
+      
+      showModal(`
+        <style>
+          @keyframes laser-scan {
+            0% { top: 0%; }
+            50% { top: 100%; }
+            100% { top: 0%; }
+          }
+          .scanner-container {
+            position: relative;
+            width: 100%;
+            max-width: 280px;
+            height: 160px;
+            margin: 12px auto;
+            border-radius: 8px;
+            overflow: hidden;
+            border: 1px solid var(--border);
+            background: #000;
+          }
+          .scanner-laser {
+            position: absolute;
+            left: 0;
+            width: 100%;
+            height: 3px;
+            background: var(--accent);
+            box-shadow: 0 0 8px var(--accent);
+            animation: laser-scan 2s linear infinite;
+            z-index: 10;
+          }
+          .scanner-img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            opacity: 0.55;
+          }
+        </style>
+        <div style="text-align:center; padding:10px 0;">
+          <h3 class="font-ui" style="font-size:15px; font-weight:600;">Scanning Match Screenshot...</h3>
+          <p class="muted" style="font-size:11.5px; margin-top:4px;">Extracting score values, weapon data, and placement metrics.</p>
+          
+          <div class="scanner-container">
+            <div class="scanner-laser"></div>
+            <img class="scanner-img" src="${fileUrl}" />
+            <div style="position:absolute; bottom:6px; left:6px; font-family:monospace; font-size:9.5px; color:var(--accent); text-align:left; background:rgba(0,0,0,0.6); padding:3px 8px; border-radius:4px; z-index:11;">
+              [SCANNING] <span id="ocrStatusText">PARSING DATA...</span>
+            </div>
+          </div>
+        </div>
+      `, { dismissible: false });
+
+      const phrases = ["LOCATING PLACEMENT...", "EXTRACTING KILLS...", "COMPUTING ACCURACY...", "COMPILING REPORT..."];
+      let phraseIdx = 0;
+      const phraseInterval = setInterval(() => {
+        const txt = document.getElementById('ocrStatusText');
+        if (txt && phrases[phraseIdx]) {
+          txt.textContent = phrases[phraseIdx++];
+        }
+      }, 500);
+
+      setTimeout(() => {
+        clearInterval(phraseInterval);
+        closeModal();
+        const mockMaps = ["Erangel", "Livik", "Sanhok", "Miramar"];
+        const mockWeapons = ["M416", "AKM", "UMP45", "AWM", "M762"];
+        const ocrData = {
+          map: mockMaps[Math.floor(Math.random() * mockMaps.length)],
+          mode: "Squad",
+          placement: Math.floor(Math.random() * 15) + 1,
+          kills: Math.floor(Math.random() * 10) + 1,
+          damage: Math.floor(Math.random() * 800) + 100,
+          survivalTime: `${Math.floor(Math.random() * 15) + 10}:${Math.floor(Math.random() * 60).toString().padStart(2,'0')}`,
+          accuracy: Math.floor(Math.random() * 20) + 15,
+          headshotPct: Math.floor(Math.random() * 15) + 5,
+          weapon: mockWeapons[Math.floor(Math.random() * mockWeapons.length)]
+        };
+        
+        toast("Screenshot Scan Complete!", "success");
+        showManualStatsModal(ocrData);
+      }, 2400);
+    }
+
+    function showManualStatsModal(prefill) {
+      prefill = prefill || {};
+      const maps = ["Erangel", "Livik", "Sanhok", "Miramar", "Vikendi"];
+      const modes = ["Squad", "Duo", "Solo"];
+      const weapons = ["M416", "AKM", "UMP45", "AWM", "M16A4", "M762", "DP-28"];
+
+      const formHtml = `
+        <h3 class="font-ui" style="font-size:15px; font-weight:600; margin-bottom:12px;">Add Match Statistics</h3>
+        <form id="matchUploadForm" onsubmit="submitMatchStats(event)" style="display:flex; flex-direction:column; gap:10px; max-height: 380px; overflow-y: auto; padding-right: 4px; text-align: left;">
+          <div class="auth-input-group">
+            <label style="font-size:9.5px; font-weight:600; color:var(--muted); text-transform:uppercase;">Map</label>
+            <select id="upMap" style="background:var(--card2); border:1px solid var(--border); padding:10px; color:white; border-radius:10px; font-family:inherit; width:100%; outline:none;">
+              ${maps.map(m => `<option value="${m}" ${prefill.map === m ? 'selected' : ''}>${m}</option>`).join('')}
+            </select>
+          </div>
+          <div class="auth-input-group">
+            <label style="font-size:9.5px; font-weight:600; color:var(--muted); text-transform:uppercase;">Mode</label>
+            <select id="upMode" style="background:var(--card2); border:1px solid var(--border); padding:10px; color:white; border-radius:10px; font-family:inherit; width:100%; outline:none;">
+              ${modes.map(m => `<option value="${m}" ${prefill.mode === m ? 'selected' : ''}>${m}</option>`).join('')}
+            </select>
+          </div>
+          <div style="display:flex; gap:8px;">
+            <div class="auth-input-group" style="flex:1;">
+              <label style="font-size:9.5px; font-weight:600; color:var(--muted); text-transform:uppercase;">Placement</label>
+              <input type="number" id="upPlacement" min="1" max="100" value="${prefill.placement || 1}" required style="background:var(--card2); border:1px solid var(--border); padding:10px; color:white; border-radius:10px; font-family:inherit; width:100%; outline:none;" />
+            </div>
+            <div class="auth-input-group" style="flex:1;">
+              <label style="font-size:9.5px; font-weight:600; color:var(--muted); text-transform:uppercase;">Kills</label>
+              <input type="number" id="upKills" min="0" value="${prefill.kills || 0}" required style="background:var(--card2); border:1px solid var(--border); padding:10px; color:white; border-radius:10px; font-family:inherit; width:100%; outline:none;" />
+            </div>
+          </div>
+          <div style="display:flex; gap:8px;">
+            <div class="auth-input-group" style="flex:1;">
+              <label style="font-size:9.5px; font-weight:600; color:var(--muted); text-transform:uppercase;">Damage</label>
+              <input type="number" id="upDamage" min="0" value="${prefill.damage || 0}" required style="background:var(--card2); border:1px solid var(--border); padding:10px; color:white; border-radius:10px; font-family:inherit; width:100%; outline:none;" />
+            </div>
+            <div class="auth-input-group" style="flex:1;">
+              <label style="font-size:9.5px; font-weight:600; color:var(--muted); text-transform:uppercase;">Survival (mm:ss)</label>
+              <input type="text" id="upSurvival" placeholder="18:30" value="${prefill.survivalTime || '15:00'}" required style="background:var(--card2); border:1px solid var(--border); padding:10px; color:white; border-radius:10px; font-family:inherit; width:100%; outline:none;" />
+            </div>
+          </div>
+          <div style="display:flex; gap:8px;">
+            <div class="auth-input-group" style="flex:1;">
+              <label style="font-size:9.5px; font-weight:600; color:var(--muted); text-transform:uppercase;">Accuracy %</label>
+              <input type="number" id="upAccuracy" min="0" max="100" value="${prefill.accuracy || 25}" required style="background:var(--card2); border:1px solid var(--border); padding:10px; color:white; border-radius:10px; font-family:inherit; width:100%; outline:none;" />
+            </div>
+            <div class="auth-input-group" style="flex:1;">
+              <label style="font-size:9.5px; font-weight:600; color:var(--muted); text-transform:uppercase;">Headshot %</label>
+              <input type="number" id="upHeadshot" min="0" max="100" value="${prefill.headshotPct || 15}" required style="background:var(--card2); border:1px solid var(--border); padding:10px; color:white; border-radius:10px; font-family:inherit; width:100%; outline:none;" />
+            </div>
+          </div>
+          <div class="auth-input-group">
+            <label style="font-size:9.5px; font-weight:600; color:var(--muted); text-transform:uppercase;">Weapon Used</label>
+            <select id="upWeapon" style="background:var(--card2); border:1px solid var(--border); padding:10px; color:white; border-radius:10px; font-family:inherit; width:100%; outline:none;">
+              ${weapons.map(w => `<option value="${w}" ${prefill.weapon === w ? 'selected' : ''}>${w}</option>`).join('')}
+            </select>
+          </div>
+          <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:12px;">
+            <button type="button" class="btn btn-secondary btn-md" onclick="closeModal()">Cancel</button>
+            <button type="submit" class="btn btn-primary btn-md">Run AI Analysis</button>
+          </div>
+        </form>
+      `;
+
+      showModal(formHtml);
+    }
+
+    async function submitMatchStats(e) {
+      e.preventDefault();
+      
+      const matchData = {
+        id: 'm_' + Date.now(),
+        map: document.getElementById('upMap').value,
+        mode: document.getElementById('upMode').value,
+        placement: Number(document.getElementById('upPlacement').value),
+        kills: Number(document.getElementById('upKills').value),
+        damage: Number(document.getElementById('upDamage').value),
+        survivalTime: document.getElementById('upSurvival').value,
+        accuracy: Number(document.getElementById('upAccuracy').value),
+        headshotPct: Number(document.getElementById('upHeadshot').value),
+        weapon: document.getElementById('upWeapon').value,
+        date: "Just now"
+      };
+
+      const placementScore = Math.max(0, 100 - (matchData.placement - 1) * 7);
+      const killsScore = Math.min(100, matchData.kills * 12);
+      const damageScore = Math.min(100, matchData.damage / 8);
+      matchData.score = Math.round(placementScore * 0.4 + killsScore * 0.3 + damageScore * 0.3);
+
+      closeModal();
+      
+      showModal(`
+        <div style="text-align:center; padding:16px 0;">
+          <div style="border:4px solid var(--border); border-top-color:var(--accent); width:32px; height:32px; border-radius:50%; animation: spin 1s linear infinite; margin: 0 auto 16px;"></div>
+          <h3 class="font-ui" style="font-size:15px; font-weight:600;">AI Coach Analyzing Match Play...</h3>
+          <p class="muted" style="font-size:11.5px; margin-top:6px;">Generating tactical recommendation, highlighting mistakes, and mapping strengths.</p>
+        </div>
+      `, { dismissible: false });
+
+      // Generate dynamic local report parameters
+      const report = GSApi.generateIntelligentReport(matchData);
+
+      // Simulate a small delay for premium visual loading feel
+      await new Promise(resolve => setTimeout(resolve, 1500));
+      
+      closeModal();
+      
+      const db = GSStorage.getAll();
+      db.matchHistory.unshift(matchData);
+      
+      // Save mistakes from report
+      const matchMistakes = report.mistakes.map((text, idx) => ({
+        time: idx === 0 ? "03:15" : "12:40",
+        text: text
+      }));
+      db.mistakeTimeline[matchData.id] = matchMistakes;
+      
+      db.matchStrengths[matchData.id] = report.strengths;
+      db.matchWeaknesses[matchData.id] = report.weaknesses;
+      
+      // Also cache the generated report object for detail rendering
+      if (!db.matchReports) db.matchReports = {};
+      db.matchReports[matchData.id] = report;
+      
+      // Add this match day to the practice calendar
+      const todayStr = new Date().toISOString().split('T')[0];
+      if (!db.practiceCalendar[todayStr]) db.practiceCalendar[todayStr] = [];
+      if (!db.practiceCalendar[todayStr].includes('match')) {
+        db.practiceCalendar[todayStr].push('match');
+      }
+
+      GSStorage.saveAll(db);
+      
+      // Add XP & RP
+      GSUser.addXp(120); 
+      GSUser.addRp(matchData.placement === 1 ? 40 : matchData.placement <= 5 ? 20 : matchData.placement >= 20 ? -10 : 10);
+      GSUser.recalculateStats();
+
+      // Check daily goals completion states
+      GSChallenge.evaluateGoals(matchData);
+
+      // Update weekly streaks progress
+      GSChallenge.incrementChallengeProgress("w1"); 
+      if (matchData.placement <= 10) {
+        GSChallenge.incrementChallengeProgress("w2"); 
+      }
+
+      toast("Match Uploaded & Analyzed!", "success");
+      
+      setTimeout(() => { 
+        window.location.href = 'match-detail.html?id=' + matchData.id; 
+      }, 1200);
+    }
+  </script>
+</body>
+</html>

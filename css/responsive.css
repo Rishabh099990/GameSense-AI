@@ -1,0 +1,62 @@
+/* ============ RESPONSIVE ============ */
+
+/* Small phones (iPhone SE ~320-375px) */
+@media (max-width: 374px) {
+  .px { padding-left: 14px; padding-right: 14px; }
+  .splash-title { font-size: 24px; }
+  .quick-action span { font-size: 9.5px; }
+  .stat-card .value { font-size: 14px; }
+  .chat-bubble { font-size: 12px; }
+}
+
+/* Standard phones (375-430px) */
+@media (min-width: 375px) and (max-width: 430px) {
+  .px { padding-left: 20px; padding-right: 20px; }
+}
+
+/* Large phones (390-430px) */
+@media (min-width: 390px) {
+  .splash-title { font-size: 32px; }
+}
+
+/* Tablet and up (>= 600px) */
+@media (min-width: 600px) {
+  .app-frame {
+    max-width: 480px;
+    margin: 24px auto;
+    min-height: calc(100vh - 48px);
+    border-radius: 32px;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    box-shadow: 0 40px 100px rgba(0,0,0,0.5);
+  }
+  body { background: #060709; }
+  .bottom-nav { position: absolute; }
+  .page { min-height: calc(100vh - 48px); }
+}
+
+/* Desktop (>= 1024px) — center the phone frame with breathing room */
+@media (min-width: 1024px) {
+  body {
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    min-height: 100vh;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* ============ ENHANCEMENT ELEMENTS — tablet/desktop positioning ============
+   Mirrors the existing .bottom-nav pattern above: fixed on mobile,
+   absolute (pinned to the phone frame) once the frame is centered. */
+@media (min-width: 600px) {
+  .fab, .scroll-top-btn, .route-loader, .toast-container {
+    position: absolute;
+  }
+}
